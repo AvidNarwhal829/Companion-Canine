@@ -3,15 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Companion Canine Time Tracker</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Companion Canine Hours">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1e3a5f">
+    <title>Companion Canine Hours</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         :root {
-            --primary: #2c3e50;
-            --accent: #16a085;
-            --bg: #f4f7f6;
+            --primary: #1e3a5f;
+            --accent: #2b6cb0;
+            --bg: #f7fafc;
             --card-bg: #ffffff;
-            --text: #333333;
-            --danger: #c0392b;
+            --text: #2d3748;
+            --danger: #e53e3e;
+            --border: #e2e8f0;
         }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -24,35 +31,86 @@
             max-width: 600px;
             margin: 0 auto;
         }
-        h1 {
+        .app-header {
             text-align: center;
+            margin-bottom: 15px;
+        }
+        h1 {
             color: var(--primary);
             font-size: 1.5rem;
+            margin: 0 0 5px 0;
+        }
+        .nav-pages {
+            display: flex;
+            gap: 5px;
             margin-bottom: 20px;
+            background: #cbd5e0;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        .nav-btn {
+            flex: 1;
+            padding: 10px 5px;
+            text-align: center;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .nav-btn.active {
+            background: var(--card-bg);
+            color: var(--accent);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .page-section {
+            display: none;
+        }
+        .page-section.active {
+            display: block;
         }
         .card {
             background: var(--card-bg);
             padding: 20px;
             border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.04);
             margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+        .card h3 {
+            margin-top: 0;
+            color: var(--primary);
+            font-size: 1.1rem;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 8px;
+            margin-bottom: 15px;
         }
         .form-group {
-            margin-bottom: 15px;
+            margin-bottom: 14px;
         }
         label {
             display: block;
-            font-weight: bold;
+            font-weight: 600;
             margin-bottom: 5px;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
+            color: #4a5568;
         }
-        select, input, button {
+        select, input, textarea, button {
             width: 100%;
             padding: 10px;
-            border: 1px solid #ccc;
+            border: 1px solid var(--border);
             border-radius: 6px;
-            font-size: 1rem;
+            font-size: 0.95rem;
             box-sizing: border-box;
+            color: #2d3748;
+            background-color: #ffffff;
+        }
+        textarea {
+            resize: vertical;
+            height: 80px;
         }
         button {
             background-color: var(--accent);
@@ -60,20 +118,29 @@
             border: none;
             font-weight: bold;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: opacity 0.2s;
             margin-top: 5px;
         }
         button:hover {
             opacity: 0.9;
         }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
         button.danger {
             background-color: var(--danger);
+            color: white;
+        }
+        button.secondary {
+            background-color: #4a5568;
+            color: white;
         }
         .timer-display {
             text-align: center;
-            font-size: 2rem;
-            font-weight: bold;
-            margin: 15px 0;
+            font-size: 2.8rem;
+            font-weight: 800;
+            margin: 20px 0;
             color: var(--primary);
         }
         table {
@@ -83,13 +150,14 @@
             margin-top: 10px;
         }
         th, td {
-            padding: 8px;
+            padding: 9px 8px;
             text-align: left;
-            border-bottom: 1px solid #eee;
+            border-bottom: 1px solid var(--border);
         }
         th {
-            background-color: #fafafa;
-            color: #666;
+            background-color: #f7fafc;
+            color: #4a5568;
+            font-weight: 600;
         }
         .actions-bar {
             display: flex;
@@ -98,164 +166,424 @@
         .actions-bar button {
             flex: 1;
         }
+        /* Mobile & Dark Mode Overrides to force visible black text on inputs & popups */
+        input, select, textarea {
+            color: #000000 !important;
+            background-color: #ffffff !important;
+            -webkit-text-fill-color: #000000 !important;
+        }
+        .time-row {
+            display: flex;
+            gap: 10px;
+        }
+        .time-row > div {
+            flex: 1;
+        }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>🐕 Companion Canine Time Tracker</h1>
+    <div class="app-header">
+        <h1>Companion Canine Hours</h1>
+    </div>
 
-    <!-- Active Timer Card -->
-    <div class="card">
-        <div class="form-group">
-            <label for="taskCategory">Select Task Category</label>
-            <select id="taskCategory">
-                <option value="AM Board and Training">AM Board and Training</option>
-                <option value="PM Board and Training">PM Board and Training</option>
-                <option value="Private Class">Private Class</option>
-                <option value="Group Class">Group Class</option>
-                <option value="Pack Walk">Pack Walk</option>
-            </select>
-        </div>
-        
-        <div class="timer-display" id="timerDisplay">00:00:00</div>
-        
-        <div class="actions-bar">
-            <button id="clockInBtn" onclick="clockIn()">Clock In</button>
-            <button id="clockOutBtn" class="danger" onclick="clockOut()" disabled>Clock Out</button>
+    <div class="nav-pages">
+        <button class="nav-btn active" onclick="switchPage('pageClock', event)">⏱️ Clock In/Out</button>
+        <button class="nav-btn" onclick="switchPage('pageMissed', event)">📝 Missed Shift</button>
+        <button class="nav-btn" onclick="switchPage('pageProfile', event)">👤 Employee Info</button>
+        <button class="nav-btn" onclick="switchPage('pageInvoice', event)">📄 Invoices</button>
+    </div>
+
+    <!-- PAGE 1: CLOCK IN / OUT -->
+    <div id="pageClock" class="page-section active">
+        <div class="card">
+            <h3>Live Shift Tracker</h3>
+            <div class="timer-display" id="timerDisplay">00:00:00</div>
+            <div id="activeShiftLabel" style="text-align:center; font-weight:bold; color:var(--accent); margin-bottom:15px; min-height:20px;">Ready to clock in</div>
+            
+            <div class="actions-bar">
+                <button id="clockInBtn" onclick="clockIn()">Clock In</button>
+                <button id="breakBtn" class="secondary" onclick="toggleBreak()" disabled>Break</button>
+                <button id="clockOutBtn" class="danger" onclick="clockOut()" disabled>Clock Out</button>
+            </div>
         </div>
     </div>
 
-    <!-- Manual Entry Card -->
-    <div class="card">
-        <h3>Add Past Shift Manually</h3>
-        <div class="form-group">
-            <label>Category</label>
-            <select id="manualCategory">
-                <option value="AM Board and Training">AM Board and Training</option>
-                <option value="PM Board and Training">PM Board and Training</option>
-                <option value="Private Class">Private Class</option>
-                <option value="Group Class">Group Class</option>
-                <option value="Pack Walk">Pack Walk</option>
-            </select>
+    <!-- PAGE 2: MISSED / PAST SHIFT -->
+    <div id="pageMissed" class="page-section">
+        <div class="card">
+            <h3>Log Missed / Past Shift</h3>
+            <div class="form-group">
+                <label>Shift Type</label>
+                <select id="manualCategory">
+                    <option value="AM Board and Training">AM Board and Training</option>
+                    <option value="PM Board and Training">PM Board and Training</option>
+                    <option value="Private Class">Private Class</option>
+                    <option value="Group Class">Group Class</option>
+                    <option value="Pack Walk">Pack Walk</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="manualDate">
+            </div>
+            <div class="form-group time-row">
+                <div>
+                    <label>Start Time</label>
+                    <input type="time" id="manualStartTime">
+                </div>
+                <div>
+                    <label>End Time</label>
+                    <input type="time" id="manualEndTime">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Shift Summary (1-2 sentences)</label>
+                <textarea id="manualSummary" placeholder="Summarize training activities..."></textarea>
+            </div>
+            <button onclick="addManualShift()">Save Missed Shift</button>
         </div>
-        <div class="form-group">
-            <label>Date & Start Time</label>
-            <input type="datetime-local" id="manualStart">
-        </div>
-        <div class="form-group">
-            <label>Date & End Time</label>
-            <input type="datetime-local" id="manualEnd">
-        </div>
-        <button onclick="addManualShift()">Add Entry</button>
     </div>
 
-    <!-- History / Export Card -->
-    <div class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h3 style="margin:0;">Shift History</h3>
-            <button onclick="exportCSV()" style="width: auto; padding: 6px 12px; font-size: 0.8rem;">Export CSV</button>
+    <!-- PAGE 3: EMPLOYEE INFORMATION -->
+    <div id="pageProfile" class="page-section">
+        <div class="card">
+            <h3>Trainer Profile Information</h3>
+            <div class="form-group">
+                <label>Your Name</label>
+                <input type="text" id="empName" placeholder="Full Name">
+            </div>
+            <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="empAddress" placeholder="Street Address, City, State Zip">
+            </div>
+            <div class="form-group">
+                <label>Phone Number</label>
+                <input type="text" id="empPhone" placeholder="(555) 555-5555">
+            </div>
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="empEmail" placeholder="email@example.com">
+            </div>
+            <button class="secondary" onclick="saveEmployeeProfile()">Save Employee Info</button>
         </div>
-        <div style="overflow-x: auto;">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Category</th>
-                        <th>Start</th>
-                        <th>End</th>
-                        <th>Duration</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody id="historyTableBody">
-                    <!-- Dynamic Rows -->
-                </tbody>
-            </table>
+    </div>
+
+    <!-- PAGE 4: INVOICES & HISTORY -->
+    <div id="pageInvoice" class="page-section">
+        <div class="card">
+            <h3>Generate Invoice & Shift History</h3>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                <div style="flex:1;">
+                    <label>Filter Start Date</label>
+                    <input type="date" id="filterStart">
+                </div>
+                <div style="flex:1;">
+                    <label>Filter End Date</label>
+                    <input type="date" id="filterEnd">
+                </div>
+            </div>
+            <div class="actions-bar" style="margin-bottom: 15px;">
+                <button class="secondary" onclick="renderHistory()">Apply Date Filter</button>
+                <button class="secondary" style="background:#718096;" onclick="clearFilter()">Clear Filter</button>
+            </div>
+
+            <!-- Upload Previous Hours (.JSON or .HTML) -->
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label>previous invoice hours</label>
+                <input type="file" id="uploadHoursFile" accept=".json,.html,.htm" onchange="uploadPreviousHours(event)">
+            </div>
+
+            <button onclick="generateInvoiceFile()" style="background-color: var(--accent); padding: 12px; font-size: 1.05rem; margin-bottom: 15px;">Generate Invoice</button>
+            <button onclick="exportBackupData()" class="secondary" style="margin-bottom: 15px;">Export Data Backup (.JSON)</button>
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date / Category</th>
+                            <th>Times</th>
+                            <th>Hours</th>
+                            <th>Summary</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody"></tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
-    let activeSession = JSON.parse(localStorage.getItem('cc_active_session')) || null;
+    const STORAGE_PREFIX = 'cc_v1.8_stable_v2_';
+
+    if (!localStorage.getItem(STORAGE_PREFIX + 'initialized')) {
+        localStorage.setItem(STORAGE_PREFIX + 'initialized', 'true');
+    }
+
+    let activeSession = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'active_session')) || null;
     let timerInterval = null;
 
     window.onload = function() {
+        loadEmployeeProfile();
+        checkFirstTimeProfilePrompt();
+
         if (activeSession) {
-            document.getElementById('taskCategory').disabled = true;
-            document.getElementById('clockInBtn').disabled = true;
-            document.getElementById('clockOutBtn').disabled = false;
-            startTimer(new Date(activeSession.startTime));
+            if (typeof activeSession.accumulatedBreakMs !== 'number') {
+                activeSession.accumulatedBreakMs = 0;
+            }
+            if (typeof activeSession.isOnBreak !== 'boolean') {
+                activeSession.isOnBreak = false;
+            }
+            updateActiveShiftUI();
+            startTimer();
         }
         renderHistory();
     };
 
+    function checkFirstTimeProfilePrompt() {
+        const existingProfile = localStorage.getItem(STORAGE_PREFIX + 'employee_profile');
+        const promptedFlag = localStorage.getItem(STORAGE_PREFIX + 'first_time_prompted');
+
+        if (!existingProfile && !promptedFlag) {
+            localStorage.setItem(STORAGE_PREFIX + 'first_time_prompted', 'true');
+            const name = prompt("Welcome to Companion Canine Hours! Please enter your Full Name for invoices (or leave blank to set later):");
+            if (name !== null && name.trim() !== "") {
+                const address = prompt("Enter your Street Address, City, State Zip:") || "";
+                const phone = prompt("Enter your Phone Number:") || "";
+                const email = prompt("Enter your Email Address:") || "";
+
+                const profile = {
+                    name: name.trim(),
+                    address: address.trim(),
+                    phone: phone.trim(),
+                    email: email.trim()
+                };
+                localStorage.setItem(STORAGE_PREFIX + 'employee_profile', JSON.stringify(profile));
+                loadEmployeeProfile();
+                alert("Your employee info has been saved!");
+            }
+        }
+    }
+
+    function switchPage(pageId, evt) {
+        document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        
+        document.getElementById(pageId).classList.add('active');
+        if (evt && evt.currentTarget) {
+            evt.currentTarget.classList.add('active');
+        }
+    }
+
+    function saveEmployeeProfile() {
+        const profile = {
+            name: document.getElementById('empName').value.trim(),
+            address: document.getElementById('empAddress').value.trim(),
+            phone: document.getElementById('empPhone').value.trim(),
+            email: document.getElementById('empEmail').value.trim()
+        };
+        localStorage.setItem(STORAGE_PREFIX + 'employee_profile', JSON.stringify(profile));
+        alert('Employee profile saved successfully!');
+    }
+
+    function loadEmployeeProfile() {
+        const profile = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'employee_profile'));
+        if (profile) {
+            document.getElementById('empName').value = profile.name || '';
+            document.getElementById('empAddress').value = profile.address || '';
+            document.getElementById('empPhone').value = profile.phone || '';
+            document.getElementById('empEmail').value = profile.email || '';
+        }
+    }
+
+    function updateActiveShiftUI() {
+        if (!activeSession) {
+            document.getElementById('clockInBtn').disabled = false;
+            document.getElementById('breakBtn').disabled = true;
+            document.getElementById('breakBtn').innerText = "Break";
+            document.getElementById('clockOutBtn').disabled = true;
+            document.getElementById('timerDisplay').innerText = "00:00:00";
+            document.getElementById('activeShiftLabel').innerText = "Ready to clock in";
+            return;
+        }
+
+        document.getElementById('clockInBtn').disabled = true;
+        document.getElementById('breakBtn').disabled = false;
+        document.getElementById('clockOutBtn').disabled = false;
+
+        if (activeSession.isOnBreak) {
+            document.getElementById('breakBtn').innerText = "Resume Shift";
+            document.getElementById('activeShiftLabel').innerText = `On Break (${activeSession.category})`;
+        } else {
+            document.getElementById('breakBtn').innerText = "Break";
+            document.getElementById('activeShiftLabel').innerText = `Active Shift: ${activeSession.category}`;
+        }
+    }
+
+    function getActiveElapsedMs() {
+        if (!activeSession) return 0;
+        const startMs = new Date(activeSession.startTime).getTime();
+        const nowMs = Date.now();
+        let totalBreakMs = activeSession.accumulatedBreakMs || 0;
+        if (activeSession.isOnBreak && activeSession.breakStartTime) {
+            totalBreakMs += (nowMs - new Date(activeSession.breakStartTime).getTime());
+        }
+        return Math.max(0, (nowMs - startMs) - totalBreakMs);
+    }
+
+    function renderTimerDisplay() {
+        if (!activeSession) return;
+        const diff = Math.floor(getActiveElapsedMs() / 1000);
+        const hrs = String(Math.floor(diff / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+        const secs = String(diff % 60).padStart(2, '0');
+        document.getElementById('timerDisplay').innerText = `${hrs}:${mins}:${secs}`;
+    }
+
     function clockIn() {
-        const category = document.getElementById('taskCategory').value;
+        const categories = ["AM Board and Training", "PM Board and Training", "Private Class", "Group Class", "Pack Walk"];
+        let promptText = "Select your shift type number:\n";
+        categories.forEach((cat, idx) => {
+            promptText += `${idx + 1}. ${cat}\n`;
+        });
+        
+        const selection = prompt(promptText);
+        if (!selection) return;
+        
+        const index = parseInt(selection.trim()) - 1;
+        if (isNaN(index) || index < 0 || index >= categories.length) {
+            alert("Invalid selection. Please try clocking in again.");
+            return;
+        }
+
+        const category = categories[index];
         activeSession = {
             category: category,
-            startTime: new Date().toISOString()
+            startTime: new Date().toISOString(),
+            isOnBreak: false,
+            breakStartTime: null,
+            accumulatedBreakMs: 0
         };
-        localStorage.setItem('cc_active_session', JSON.stringify(activeSession));
+        localStorage.setItem(STORAGE_PREFIX + 'active_session', JSON.stringify(activeSession));
         
-        document.getElementById('taskCategory').disabled = true;
-        document.getElementById('clockInBtn').disabled = true;
-        document.getElementById('clockOutBtn').disabled = false;
-        startTimer(new Date(activeSession.startTime));
+        updateActiveShiftUI();
+        startTimer();
+    }
+
+    function toggleBreak() {
+        if (!activeSession) return;
+
+        if (!activeSession.isOnBreak) {
+            activeSession.isOnBreak = true;
+            activeSession.breakStartTime = new Date().toISOString();
+        } else {
+            if (activeSession.breakStartTime) {
+                const breakDuration = Date.now() - new Date(activeSession.breakStartTime).getTime();
+                activeSession.accumulatedBreakMs = (activeSession.accumulatedBreakMs || 0) + Math.max(0, breakDuration);
+            }
+            activeSession.isOnBreak = false;
+            activeSession.breakStartTime = null;
+        }
+
+        localStorage.setItem(STORAGE_PREFIX + 'active_session', JSON.stringify(activeSession));
+        updateActiveShiftUI();
+        renderTimerDisplay();
     }
 
     function clockOut() {
         if (!activeSession) return;
+        const summary = prompt("Please provide a 1-2 sentence summary of your shift:") || "Completed shift.";
         const endTime = new Date().toISOString();
-        saveShift(activeSession.category, activeSession.startTime, endTime);
+
+        let totalBreakMs = activeSession.accumulatedBreakMs || 0;
+        if (activeSession.isOnBreak && activeSession.breakStartTime) {
+            totalBreakMs += Math.max(0, new Date(endTime).getTime() - new Date(activeSession.breakStartTime).getTime());
+        }
+        
+        saveShift(activeSession.category, activeSession.startTime, endTime, summary, totalBreakMs);
         
         clearInterval(timerInterval);
-        localStorage.removeItem('cc_active_session');
+        localStorage.removeItem(STORAGE_PREFIX + 'active_session');
         activeSession = null;
 
-        document.getElementById('taskCategory').disabled = false;
-        document.getElementById('clockInBtn').disabled = false;
-        document.getElementById('clockOutBtn').disabled = true;
-        document.getElementById('timerDisplay').innerText = "00:00:00";
+        updateActiveShiftUI();
         renderHistory();
     }
 
-    function startTimer(startTime) {
+    function startTimer() {
         if (timerInterval) clearInterval(timerInterval);
+        renderTimerDisplay();
         timerInterval = setInterval(() => {
-            const now = new Date();
-            const diff = Math.floor((now - startTime) / 1000);
-            const hrs = String(Math.floor(diff / 3600)).padStart(2, '0');
-            const mins = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-            const secs = String(diff % 60).padStart(2, '0');
-            document.getElementById('timerDisplay').innerText = `${hrs}:${mins}:${secs}`;
+            if (!activeSession) {
+                clearInterval(timerInterval);
+                return;
+            }
+            if (!activeSession.isOnBreak) {
+                renderTimerDisplay();
+            }
         }, 1000);
     }
 
-    function saveShift(category, startIso, endIso) {
-        const history = JSON.parse(localStorage.getItem('cc_history')) || [];
-        history.unshift({ category, start: startIso, end: endIso });
-        localStorage.setItem('cc_history', JSON.stringify(history));
+    function saveShift(category, startIso, endIso, summary, breakMs = 0) {
+        const history = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'history')) || [];
+        history.unshift({ category, start: startIso, end: endIso, summary, breakMs });
+        localStorage.setItem(STORAGE_PREFIX + 'history', JSON.stringify(history));
     }
 
     function addManualShift() {
         const category = document.getElementById('manualCategory').value;
-        const startVal = document.getElementById('manualStart').value;
-        const endVal = document.getElementById('manualEnd').value;
-        if (!startVal || !endVal) {
-            alert('Please select both start and end times.');
+        const dateVal = document.getElementById('manualDate').value;
+        const startTimeVal = document.getElementById('manualStartTime').value;
+        const endTimeVal = document.getElementById('manualEndTime').value;
+        const summary = document.getElementById('manualSummary').value.trim();
+
+        if (!dateVal || !startTimeVal || !endTimeVal) {
+            alert('Please select date, start time, and end time.');
             return;
         }
-        saveShift(category, new Date(startVal).toISOString(), new Date(endVal).toISOString());
+
+        const startDate = new Date(`${dateVal}T${startTimeVal}`);
+        const endDate = new Date(`${dateVal}T${endTimeVal}`);
+
+        if (endDate <= startDate) {
+            alert('End time must be after start time.');
+            return;
+        }
+        if (!summary) {
+            alert('Please provide a shift summary.');
+            return;
+        }
+
+        saveShift(category, startDate.toISOString(), endDate.toISOString(), summary, 0);
         renderHistory();
-        document.getElementById('manualStart').value = '';
-        document.getElementById('manualEnd').value = '';
+
+        document.getElementById('manualDate').value = '';
+        document.getElementById('manualStartTime').value = '';
+        document.getElementById('manualEndTime').value = '';
+        document.getElementById('manualSummary').value = '';
+        
+        document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('pageInvoice').classList.add('active');
+        document.querySelectorAll('.nav-btn')[3].classList.add('active');
     }
 
     function deleteShift(index) {
-        const history = JSON.parse(localStorage.getItem('cc_history')) || [];
+        const history = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'history')) || [];
         history.splice(index, 1);
-        localStorage.setItem('cc_history', JSON.stringify(history));
+        localStorage.setItem(STORAGE_PREFIX + 'history', JSON.stringify(history));
         renderHistory();
+    }
+
+    function calculateDecimalHours(startIso, endIso, breakMs = 0) {
+        const rawDiffMs = new Date(endIso) - new Date(startIso);
+        const netMs = Math.max(0, rawDiffMs - (breakMs || 0));
+        const diffHours = netMs / (1000 * 60 * 60);
+        return diffHours.toFixed(2);
     }
 
     function formatLocalDateTime(isoString) {
@@ -263,48 +591,377 @@
         return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
 
-    function calculateDuration(startIso, endIso) {
-        const diff = Math.floor((new Date(endIso) - new Date(startIso)) / 1000);
-        const hrs = Math.floor(diff / 3600);
-        const mins = Math.floor((diff % 3600) / 60);
-        return `${hrs}h ${mins}m`;
+    function getFilteredHistory() {
+        const history = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'history')) || [];
+        const fStart = document.getElementById('filterStart').value;
+        const fEnd = document.getElementById('filterEnd').value;
+
+        return history.filter(item => {
+            const shiftDate = item.start.split('T')[0];
+            if (fStart && shiftDate < fStart) return false;
+            if (fEnd && shiftDate > fEnd) return false;
+            return true;
+        });
+    }
+
+    function clearFilter() {
+        document.getElementById('filterStart').value = '';
+        document.getElementById('filterEnd').value = '';
+        renderHistory();
     }
 
     function renderHistory() {
-        const history = JSON.parse(localStorage.getItem('cc_history')) || [];
+        const filtered = getFilteredHistory();
         const tbody = document.getElementById('historyTableBody');
         tbody.innerHTML = '';
-        history.forEach((item, index) => {
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#718096;">No shifts recorded.</td></tr>';
+            return;
+        }
+
+        const allHistory = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'history')) || [];
+
+        filtered.forEach(item => {
+            const originalIndex = allHistory.findIndex(h => h.start === item.start && h.end === item.end && h.category === item.category);
+            const decHours = calculateDecimalHours(item.start, item.end, item.breakMs);
+            const breakNote = item.breakMs && item.breakMs > 0 
+                ? `<br><small style="color:#718096;">(Break: ${Math.round(item.breakMs / 60000)}m)</small>` 
+                : '';
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>${item.category}</td>
-                <td>${formatLocalDateTime(item.start)}</td>
-                <td>${formatLocalDateTime(item.end)}</td>
-                <td>${calculateDuration(item.start, item.end)}</td>
-                <td><button onclick="deleteShift(${index})" style="background:none; color:var(--danger); border:none; padding:0; cursor:pointer; font-weight:bold;">X</button></td>
+                <td><strong>${item.category}</strong><br><small>${new Date(item.start).toLocaleDateString()}</small></td>
+                <td><small>${formatLocalDateTime(item.start)}<br>&rarr; ${formatLocalDateTime(item.end)}${breakNote}</small></td>
+                <td><strong>${decHours} hrs</strong></td>
+                <td><small>${item.summary}</small></td>
+                <td><button onclick="deleteShift(${originalIndex})" style="background:none; color:var(--danger); border:none; padding:0; cursor:pointer; font-weight:bold;">X</button></td>
             `;
             tbody.appendChild(tr);
         });
     }
 
-    function exportCSV() {
-        const history = JSON.parse(localStorage.getItem('cc_history')) || [];
-        if (history.length === 0) {
-            alert('No shift history to export.');
-            return;
-        }
-        let csvContent = "data:text/csv;charset=utf-8,Category,Start Time,End Time,Duration (Hours)\n";
-        history.forEach(item => {
-            const diffHours = ((new Date(item.end) - new Date(item.start)) / (1000 * 60 * 60)).toFixed(2);
-            csvContent += `"${item.category}","${item.start}","${item.end}",${diffHours}\n`;
-        });
-        const encodedUri = encodeURI(csvContent);
+    function uploadPreviousHours(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const content = e.target.result;
+            if (file.name.endsWith('.json')) {
+                try {
+                    const importedData = JSON.parse(content);
+                    let importedHistory = [];
+                    if (Array.isArray(importedData)) {
+                        importedHistory = importedData;
+                    } else if (importedData.history && Array.isArray(importedData.history)) {
+                        importedHistory = importedData.history;
+                    }
+
+                    if (importedHistory.length === 0) {
+                        alert('No valid shift history found in file.');
+                        return;
+                    }
+                    mergeAndSaveHistory(importedHistory);
+                } catch (err) {
+                    alert('Invalid JSON file format.');
+                }
+            } else if (file.name.endsWith('.html') || file.name.endsWith('.htm')) {
+                try {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(content, 'text/html');
+                    const rows = doc.querySelectorAll('table tbody tr');
+                    let importedHistory = [];
+                    rows.forEach(tr => {
+                        const cells = tr.querySelectorAll('td');
+                        if (cells.length >= 2) {
+                            const textDesc = cells[0].innerText;
+                            const qtyText = cells[1].innerText;
+                            const matchCat = textDesc.match(/^(.*?)\s*\((.*?)\)/);
+                            const category = matchCat ? matchCat[1].trim() : "Imported Shift";
+                            const dateStr = matchCat ? matchCat[2].trim() : new Date().toLocaleDateString();
+                            const hoursVal = parseFloat(qtyText) || 1;
+
+                            const startDate = new Date(dateStr);
+                            if (isNaN(startDate.getTime())) {
+                                startDate.setTime(Date.now());
+                            }
+                            const endDate = new Date(startDate.getTime() + hoursVal * 3600 * 1000);
+
+                            importedHistory.push({
+                                category: category,
+                                start: startDate.toISOString(),
+                                end: endDate.toISOString(),
+                                summary: "Imported from previous invoice HTML.",
+                                breakMs: 0
+                            });
+                        }
+                    });
+                    if (importedHistory.length === 0) {
+                        alert('No shift rows found in the uploaded HTML invoice.');
+                        return;
+                    }
+                    mergeAndSaveHistory(importedHistory);
+                } catch (err) {
+                    alert('Could not parse HTML invoice file.');
+                }
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = '';
+    }
+
+    function mergeAndSaveHistory(importedHistory) {
+        const currentHistory = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'history')) || [];
+        const mergedHistory = [...importedHistory, ...currentHistory];
+        localStorage.setItem(STORAGE_PREFIX + 'history', JSON.stringify(mergedHistory));
+        alert(`Successfully imported ${importedHistory.length} shift(s)!`);
+        renderHistory();
+    }
+
+    function exportBackupData() {
+        const history = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'history')) || [];
+        const profile = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'employee_profile')) || {};
+        
+        const backup = {
+            version: '1.0',
+            exportDate: new Date().toISOString(),
+            profile: profile,
+            history: history
+        };
+
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
-        link.setAttribute("download", "companion_canine_shifts.csv");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `CC_Hours_Backup_${new Date().toISOString().split('T')[0]}.json`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+    }
+
+    function generateInvoiceFile() {
+        const filtered = getFilteredHistory();
+        if (filtered.length === 0) {
+            alert('No shifts found to generate an invoice.');
+            return;
+        }
+
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+            alert('PDF library is still loading. Please check your internet connection and try again.');
+            return;
+        }
+
+        const additionalComments = prompt("Enter any additional comments for this invoice (optional):", "") || "";
+
+        const profile = JSON.parse(localStorage.getItem(STORAGE_PREFIX + 'employee_profile')) || {};
+        const name = profile.name || 'Trainer Name';
+        const address = profile.address || 'Address, City, Zip';
+        const phone = profile.phone || 'Phone Number';
+        const email = profile.email || 'Email';
+
+        // Group shifts occurring on the same local calendar date into a single invoice row
+        const groupedByDate = {};
+        const dateOrder = [];
+        let totalHours = 0;
+
+        const sortedShifts = [...filtered].sort((a, b) => new Date(a.start) - new Date(b.start));
+
+        sortedShifts.forEach(item => {
+            const dObj = new Date(item.start);
+            const dateKey = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+            const dStr = dObj.toLocaleDateString();
+            const dec = parseFloat(calculateDecimalHours(item.start, item.end, item.breakMs));
+            totalHours += dec;
+
+            if (!groupedByDate[dateKey]) {
+                groupedByDate[dateKey] = {
+                    dateStr: dStr,
+                    categories: [],
+                    entries: [],
+                    dayHours: 0
+                };
+                dateOrder.push(dateKey);
+            }
+
+            if (!groupedByDate[dateKey].categories.includes(item.category)) {
+                groupedByDate[dateKey].categories.push(item.category);
+            }
+            groupedByDate[dateKey].entries.push({
+                category: item.category,
+                summary: item.summary,
+                hours: dec
+            });
+            groupedByDate[dateKey].dayHours += dec;
+        });
+
+        const todayStr = new Date().toLocaleDateString();
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const margin = 40;
+        const contentWidth = pageWidth - margin * 2;
+        const descColWidth = contentWidth - 95;
+        const qtyColWidth = 95;
+
+        let y = 48;
+
+        // Top Header: Trainer Info (Left) & INVOICE Title (Right)
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(0, 0, 0);
+        doc.text(name, margin, y);
+
+        doc.setFontSize(22);
+        doc.setTextColor(43, 108, 176); // #2b6cb0
+        doc.text('INVOICE', pageWidth - margin, y + 4, { align: 'right' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(45, 55, 72);
+        let leftY = y + 16;
+        if (address) { doc.text(address, margin, leftY); leftY += 14; }
+        if (phone) { doc.text(phone, margin, leftY); leftY += 14; }
+        if (email) { doc.text(email, margin, leftY); leftY += 14; }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(0, 0, 0);
+        doc.text(`Date: ${todayStr}`, pageWidth - margin, y + 22, { align: 'right' });
+
+        y = Math.max(leftY + 14, y + 58);
+
+        // INVOICE TO Box
+        doc.setFillColor(247, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(margin, y, contentWidth, 54, 4, 4, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        doc.text('INVOICE TO:', margin + 12, y + 17);
+
+        doc.setFont('helvetica', 'normal');
+        doc.text('Companion Canine LLC', margin + 12, y + 32);
+        doc.text('535 North 5th Street, Jacksonville 97530', margin + 12, y + 46);
+
+        y += 74;
+
+        // Helper to draw table header
+        function drawTableHeader(currentY) {
+            doc.setFillColor(237, 242, 247);
+            doc.setDrawColor(203, 213, 224);
+            doc.rect(margin, currentY, descColWidth, 26, 'FD');
+            doc.rect(margin + descColWidth, currentY, qtyColWidth, 26, 'FD');
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9.5);
+            doc.setTextColor(0, 0, 0);
+            doc.text('DESCRIPTION / TRAINING SESSION', margin + 8, currentY + 17);
+            doc.text('QTY (Hours)', margin + descColWidth + 8, currentY + 17);
+            return currentY + 26;
+        }
+
+        y = drawTableHeader(y);
+
+        // Table Rows (Grouped by Date)
+        dateOrder.forEach(dateKey => {
+            const group = groupedByDate[dateKey];
+            const headerLine = `${group.categories.join(' / ')} (${group.dateStr})`;
+            const detailsText = group.entries.map(e => {
+                const prefix = group.entries.length > 1 ? `${e.category} (${e.hours.toFixed(2)} hrs): ` : '';
+                return `${prefix}${e.summary}`;
+            }).join('\n');
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            const headerWrapped = doc.splitTextToSize(headerLine, descColWidth - 16);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            const detailsWrapped = doc.splitTextToSize(detailsText, descColWidth - 16);
+
+            const rowHeight = Math.max(34, (headerWrapped.length * 13) + (detailsWrapped.length * 12) + 14);
+
+            // Page break check
+            if (y + rowHeight > pageHeight - 90) {
+                doc.addPage();
+                y = drawTableHeader(48);
+            }
+
+            doc.setDrawColor(203, 213, 224);
+            doc.rect(margin, y, descColWidth, rowHeight, 'S');
+            doc.rect(margin + descColWidth, y, qtyColWidth, rowHeight, 'S');
+
+            // Description cell text
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            doc.text(headerWrapped, margin + 8, y + 15);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(74, 85, 104);
+            doc.text(detailsWrapped, margin + 8, y + 15 + (headerWrapped.length * 13));
+
+            // QTY cell text
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            doc.text(group.dayHours.toFixed(2), margin + descColWidth + 8, y + 17);
+
+            y += rowHeight;
+        });
+
+        y += 18;
+
+        // Totals Box (Right aligned)
+        if (y + 40 > pageHeight - 50) {
+            doc.addPage();
+            y = 48;
+        }
+
+        const totalsWidth = 230;
+        const totalsX = pageWidth - margin - totalsWidth;
+        doc.setDrawColor(203, 213, 224);
+        doc.rect(totalsX, y, totalsWidth, 28, 'S');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(0, 0, 0);
+        doc.text('TOTAL HOURS QTY:', totalsX + 10, y + 18);
+        doc.text(totalHours.toFixed(2), totalsX + totalsWidth - 10, y + 18, { align: 'right' });
+
+        y += 46;
+
+        // Additional Comments
+        if (additionalComments && additionalComments.trim() !== "") {
+            const commentLines = doc.splitTextToSize(additionalComments.trim(), contentWidth);
+            const neededHeight = 26 + commentLines.length * 13;
+
+            if (y + neededHeight > pageHeight - 40) {
+                doc.addPage();
+                y = 48;
+            }
+
+            doc.setDrawColor(203, 213, 224);
+            doc.line(margin, y, pageWidth - margin, y);
+            y += 16;
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            doc.text('Additional Comments:', margin, y);
+            y += 14;
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            doc.setTextColor(45, 55, 72);
+            doc.text(commentLines, margin, y);
+        }
+
+        const dateStamp = new Date().toISOString().split('T')[0];
+        doc.save(`Companion_Canine_Invoice_${dateStamp}.pdf`);
     }
 </script>
 
